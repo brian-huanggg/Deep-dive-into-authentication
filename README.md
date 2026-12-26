@@ -1,0 +1,34 @@
+# Deep Dive into Authentication
+
+Code and interactive components for the book. The prose lives in Notion.
+
+| Path | Contents |
+| --- | --- |
+| `chapters/` | One self-contained concept demo per chapter |
+| `components/` | Static simulations embedded in the Notion pages |
+
+## Chapters
+
+| Chapter | Demo | Component |
+| --- | --- | --- |
+| 5. OAuth 2.0 & PKCE | [chapters/05-oauth2](chapters/05-oauth2/README.md) | [pkce-flow](https://brian-huanggg.github.io/Deep-dive-into-authentication/pkce-flow/) |
+
+The cumulative application that the mini projects build will live in `app/` once it starts.
+
+## Components
+
+Each component is a folder in `components/` with its own `index.html`, served at
+`https://brian-huanggg.github.io/Deep-dive-into-authentication/<folder>/`.
+
+- Name the folder after the topic, not the chapter number. The name is part of the URL, so
+  renaming it breaks the Notion embed.
+- Simulate with generated data. No real sign-in, tokens or secrets: the site is public.
+- There is no build step. Preview locally, then open <http://localhost:5500/pkce-flow/>:
+
+```bash
+python3 -m http.server 5500 --directory components
+```
+
+Pushing changes under `components/` to `main` deploys them with
+[GitHub Actions](.github/workflows/deploy-components.yml). This needs **Settings → Pages → Source** set to
+**GitHub Actions** once. To embed a component, paste its URL into a Notion `/embed` block.
