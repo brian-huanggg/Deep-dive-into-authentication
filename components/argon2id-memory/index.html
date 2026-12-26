@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Argon2id 記憶體成本模擬</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --paper: #fff; --ink: #202020; --muted: #686868; --line: #e6e6e6;
+    --soft: #f4f4f4; --green: #087f69; --blue: #4285e6; --alert: #c34b24;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #212121; --ink: #f5f5f5; --muted: #b4b4b4; --line: #404040;
+      --soft: #303030; --green: #55d6b3; --blue: #78afff; --alert: #ff9775;
+    }
+  }
+  * { box-sizing: border-box }
+  body {
+    margin: 0; background: var(--paper); color: var(--ink);
+    font: 15px/1.5 system-ui, "PingFang TC", sans-serif;
+    font-variant-numeric: tabular-nums;
+  }
+  main { max-width: 680px; margin: auto; padding: clamp(16px, 4vw, 28px); border: 1px solid var(--line); border-radius: 22px }
+  h1 { font-size: 20px; font-weight: 600; margin: 0 }
+  p { margin: 5px 0 0; color: var(--muted); font-size: 14px }
+  section { margin-top: 22px }
+  footer { font-size: 13px; color: var(--muted); margin-top: 18px }
+  .row { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px }
+  .result { border-top: 1px solid var(--line); padding-top: 18px; display: grid; gap: 10px }
+  strong { font-size: clamp(28px, 6vw, 38px); line-height: 1.2; font-weight: 600; color: var(--green) }
+  input { width: 100%; margin: 10px 0 0; accent-color: var(--ink); cursor: pointer }
+  .choices { display: flex; padding: 4px; border-radius: 24px; background: var(--soft); gap: 2px; margin-top: 9px }
+  button { font: inherit; color: var(--muted); border: 0; background: transparent; cursor: pointer; border-radius: 20px; padding: 8px 4px; flex: 1; font-size: 14px }
+  button[aria-pressed=true] { background: var(--paper); color: var(--ink); font-weight: 600; box-shadow: 0 1px 4px #0002 }
+  :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px }
+  .track { background: var(--soft); border-radius: 8px; overflow: hidden; height: 12px }
+  .fill { background: var(--green); height: 100%; border-radius: inherit }
+</style>
+</head>
+<body>
+<main>
+  <h1>Argon2id 記憶體成本模擬</h1>
+  <p>同時執行多次密碼雜湊，需要多少記憶體？</p>
+  <section>
+    <div id="label">Memory Cost（每次操作）</div>
+    <div class="choices" role="group" aria-labelledby="label">
+      <button value="19" aria-pressed="false">19 MiB</button>
+      <button value="64" aria-pressed="true">64 MiB</button>
+      <button value="128" aria-pressed="false">128 MiB</button>
+    </div>
+  </section>
+  <section>
+    <label class="row" for="jobs">同時執行的操作數 <b id="count"></b></label>
+    <input type="range" id="jobs" min="10" max="500" step="10" value="100">
+  </section>
+  <section class="result" aria-live="polite">
+    <div>理論記憶體用量</div>
+    <div class="row"><strong id="total"></strong><b id="percent"></b></div>
+    <div class="track"><div id="bar" class="fill"></div></div>
+    <div class="row"><small>0 GiB</small><small>伺服器容量 8 GiB</small></div>
+    <div id="status"></div>
+  </section>
+  <footer>每次操作的 MiB × 同時執行的操作數 ÷ 1,024 ＝ 總用量（GiB）。此估算未計入作業系統、應用程式及其他額外開銷。</footer>
+</main>
+<script>
+  const get = id => document.getElementById(id);
+  const buttons = document.querySelectorAll('.choices button');
+  buttons.forEach(button => button.onclick = () => {
+    buttons.forEach(item => item.setAttribute('aria-pressed', item === button));
+    render();
+  });
+  function render() {
+    const cost = Number(document.querySelector('[aria-pressed=true]').value);
+    const jobs = get('jobs').valueAsNumber;
+    const total = cost * jobs / 1024;
+    const percent = total / 8 * 100;
+    const delta = total - 8;
+    get('count').textContent = jobs;
+    get('total').textContent = total.toFixed(2) + ' GiB';
+    get('percent').textContent = percent.toFixed(1) + '%';
+    get('bar').style.width = Math.min(100, percent) + '%';
+    get('bar').style.background = get('total').style.color = delta > 0 ? 'var(--alert)' : 'var(--green)';
+    get('status').textContent = (delta > 0 ? '超出容量 ' : '剩餘容量 ') + Math.abs(delta).toFixed(2) + ' GiB';
+  }
+  get('jobs').oninput = render;
+  render();
+</script>
+</body>
+</html>

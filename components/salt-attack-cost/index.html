@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Salt 攻擊成本模擬</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --paper: #fff; --ink: #202020; --muted: #686868; --line: #e6e6e6;
+    --soft: #f4f4f4; --green: #087f69; --blue: #4285e6; --alert: #c34b24;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #212121; --ink: #f5f5f5; --muted: #b4b4b4; --line: #404040;
+      --soft: #303030; --green: #55d6b3; --blue: #78afff; --alert: #ff9775;
+    }
+  }
+  * { box-sizing: border-box }
+  body {
+    margin: 0; background: var(--paper); color: var(--ink);
+    font: 15px/1.5 system-ui, "PingFang TC", sans-serif;
+    font-variant-numeric: tabular-nums;
+  }
+  main { max-width: 680px; margin: auto; padding: clamp(16px, 4vw, 28px); border: 1px solid var(--line); border-radius: 22px }
+  h1 { font-size: 20px; font-weight: 600; margin: 0 }
+  p { margin: 5px 0 0; color: var(--muted); font-size: 14px }
+  section { margin-top: 22px }
+  footer { font-size: 13px; color: var(--muted); margin-top: 18px }
+  .row { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px }
+  .result { border-top: 1px solid var(--line); padding-top: 18px; display: grid; gap: 10px }
+  strong { font-size: clamp(28px, 6vw, 38px); line-height: 1.2; font-weight: 600; color: var(--green) }
+  input { width: 100%; margin: 10px 0 0; accent-color: var(--ink); cursor: pointer }
+  .choices { display: flex; padding: 4px; border-radius: 24px; background: var(--soft); gap: 2px; margin-top: 9px }
+  button { font: inherit; color: var(--muted); border: 0; background: transparent; cursor: pointer; border-radius: 20px; padding: 8px 4px; flex: 1; font-size: 14px }
+  button[aria-pressed=true] { background: var(--paper); color: var(--ink); font-weight: 600; box-shadow: 0 1px 4px #0002 }
+  :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px }
+  .track { background: var(--soft); border-radius: 8px; overflow: hidden; height: 12px }
+  .fill { background: var(--green); height: 100%; border-radius: inherit }
+</style>
+</head>
+<body>
+<main>
+  <h1>Salt 攻擊成本模擬</h1>
+  <section>
+    <label class="row" for="users">使用者數量 <b id="count"></b></label>
+    <input type="range" id="users" min="100000" max="1000000" step="100000" value="500000">
+  </section>
+  <section>
+    <label class="row" for="words">候選密碼數量 <b id="size"></b></label>
+    <input type="range" id="words" min="1000" max="100000" step="1000" value="10000">
+  </section>
+  <section class="result" aria-live="polite">
+    <div class="row">無 Salt 所需雜湊次數 <b id="plain"></b></div>
+    <div class="row">使用獨立 Salt 所需雜湊次數 <b id="salted"></b></div>
+    <div class="row">運算量差距 <strong id="ratio"></strong></div>
+  </section>
+  <footer>假設所有帳號的演算法與成本參數相同，且每個帳號都測試完整的候選密碼集合。無 Salt 時，同一候選密碼的雜湊結果可跨帳號共用。</footer>
+</main>
+<script>
+  const get = id => document.getElementById(id);
+  const format = new Intl.NumberFormat('zh-TW').format;
+  function render() {
+    const users = get('users').valueAsNumber;
+    const words = get('words').valueAsNumber;
+    get('count').textContent = format(users);
+    get('size').textContent = format(words);
+    get('plain').textContent = format(words);
+    get('salted').textContent = format(users * words);
+    get('ratio').textContent = format(users) + ' 倍';
+  }
+  document.oninput = render;
+  render();
+</script>
+</body>
+</html>
