@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>相同密碼，不同 Salt</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --paper: #fff; --ink: #202020; --muted: #686868; --line: #e6e6e6;
+    --soft: #f4f4f4; --green: #087f69; --blue: #4285e6; --alert: #c34b24;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #212121; --ink: #f5f5f5; --muted: #b4b4b4; --line: #404040;
+      --soft: #303030; --green: #55d6b3; --blue: #78afff; --alert: #ff9775;
+    }
+  }
+  * { box-sizing: border-box }
+  body {
+    margin: 0; background: var(--paper); color: var(--ink);
+    font: 15px/1.5 system-ui, "PingFang TC", sans-serif;
+    font-variant-numeric: tabular-nums;
+  }
+  main { max-width: 680px; margin: auto; padding: clamp(16px, 4vw, 28px); border: 1px solid var(--line); border-radius: 22px }
+  h1 { font-size: 20px; font-weight: 600; margin: 0 }
+  p { margin: 5px 0 0; color: var(--muted); font-size: 14px }
+  section { margin-top: 22px }
+  footer { font-size: 13px; color: var(--muted); margin-top: 18px }
+  .row { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px }
+  .result { border-top: 1px solid var(--line); padding-top: 18px; display: grid; gap: 10px }
+  strong { font-size: clamp(28px, 6vw, 38px); line-height: 1.2; font-weight: 600; color: var(--green) }
+  input { width: 100%; margin: 10px 0 0; accent-color: var(--ink); cursor: pointer }
+  .choices { display: flex; padding: 4px; border-radius: 24px; background: var(--soft); gap: 2px; margin-top: 9px }
+  button { font: inherit; color: var(--muted); border: 0; background: transparent; cursor: pointer; border-radius: 20px; padding: 8px 4px; flex: 1; font-size: 14px }
+  button[aria-pressed=true] { background: var(--paper); color: var(--ink); font-weight: 600; box-shadow: 0 1px 4px #0002 }
+  :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px }
+  .track { background: var(--soft); border-radius: 8px; overflow: hidden; height: 12px }
+  .fill { background: var(--green); height: 100%; border-radius: inherit }
+  .accounts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 12px }
+  article { padding: 16px; border-radius: 16px; background: var(--soft) }
+  article p { margin-top: 12px; font-size: 13px }
+  code { font-size: 14px; overflow-wrap: anywhere }
+  #status { color: var(--green) }
+  #refresh { flex: none; border: 1px solid var(--line); padding-inline: 14px; color: var(--ink) }
+  #refresh:disabled { opacity: .45; cursor: default }
+</style>
+</head>
+<body>
+<main>
+  <h1>相同密碼，不同 Salt</h1>
+  <p>Alice 和 Bob 都使用 <code>Hello123</code>。切換選項，比較兩人的雜湊值。</p>
+  <section class="choices" role="group" aria-label="Salt 模式">
+    <button aria-pressed="true">不使用 Salt</button>
+    <button aria-pressed="false">使用隨機 Salt</button>
+  </section>
+  <section class="accounts">
+    <article><b>Alice</b><p>Salt</p><code id="salt0"></code><p>Hash</p><code id="hash0"></code></article>
+    <article><b>Bob</b><p>Salt</p><code id="salt1"></code><p>Hash</p><code id="hash1"></code></article>
+  </section>
+  <section class="row">
+    <b id="status" role="status"></b>
+    <button id="refresh">↻ 重新產生 Salt</button>
+  </section>
+  <footer>Salt 與 Hash 都是示意值。每個帳號使用獨立的 Salt 時，即使密碼相同，雜湊值通常也不同。</footer>
+</main>
+<script>
+  const get = id => document.getElementById(id);
+  const buttons = document.querySelectorAll('.choices button');
+  buttons.forEach(button => button.onclick = () => {
+    buttons.forEach(item => item.setAttribute('aria-pressed', item === button));
+    render();
+  });
+  function sample(size) {
+    const bytes = crypto.getRandomValues(new Uint8Array(size));
+    return Array.from(bytes, n => n.toString(16).padStart(2, '0')).join('');
+  }
+
+  const shared = sample(8);
+  function render() {
+    const salted = buttons[1].getAttribute('aria-pressed') === 'true';
+    for (let i = 0; i < 2; i++) {
+      get('salt' + i).textContent = salted ? sample(4) : '無';
+      get('hash' + i).textContent = salted ? sample(8) : shared;
+    }
+    get('status').textContent = salted ? 'Hash 不同' : 'Hash 相同';
+    get('refresh').disabled = !salted;
+  }
+  get('refresh').onclick = render;
+  render();
+</script>
+</body>
+</html>

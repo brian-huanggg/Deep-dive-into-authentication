@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>bcrypt Cost Factor</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --paper: #fff; --ink: #202020; --muted: #686868; --line: #e6e6e6;
+    --soft: #f4f4f4; --green: #087f69; --blue: #4285e6; --alert: #c34b24;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #212121; --ink: #f5f5f5; --muted: #b4b4b4; --line: #404040;
+      --soft: #303030; --green: #55d6b3; --blue: #78afff; --alert: #ff9775;
+    }
+  }
+  * { box-sizing: border-box }
+  body {
+    margin: 0; background: var(--paper); color: var(--ink);
+    font: 15px/1.5 system-ui, "PingFang TC", sans-serif;
+    font-variant-numeric: tabular-nums;
+  }
+  main { max-width: 680px; margin: auto; padding: clamp(16px, 4vw, 28px); border: 1px solid var(--line); border-radius: 22px }
+  h1 { font-size: 20px; font-weight: 600; margin: 0 }
+  p { margin: 5px 0 0; color: var(--muted); font-size: 14px }
+  section { margin-top: 22px }
+  footer { font-size: 13px; color: var(--muted); margin-top: 18px }
+  .row { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px }
+  .result { border-top: 1px solid var(--line); padding-top: 18px; display: grid; gap: 10px }
+  strong { font-size: clamp(28px, 6vw, 38px); line-height: 1.2; font-weight: 600; color: var(--green) }
+  input { width: 100%; margin: 10px 0 0; accent-color: var(--ink); cursor: pointer }
+  .choices { display: flex; padding: 4px; border-radius: 24px; background: var(--soft); gap: 2px; margin-top: 9px }
+  button { font: inherit; color: var(--muted); border: 0; background: transparent; cursor: pointer; border-radius: 20px; padding: 8px 4px; flex: 1; font-size: 14px }
+  button[aria-pressed=true] { background: var(--paper); color: var(--ink); font-weight: 600; box-shadow: 0 1px 4px #0002 }
+  :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px }
+  .track { background: var(--soft); border-radius: 8px; overflow: hidden; height: 12px }
+  .fill { background: var(--green); height: 100%; border-radius: inherit }
+  .chart { display: flex; height: 235px; gap: 4px }
+  .chart button { display: flex; flex-direction: column; justify-content: end; align-items: center; border-radius: 6px; padding: 0; box-shadow: none }
+  .chart span { width: 75%; max-width: 52px; background: var(--blue); opacity: .55; border-radius: 5px 5px 0 0; margin-top: 5px }
+  .chart button:is(:hover,[aria-pressed=true]) span { opacity: 1 }
+  .chart small { border-top: 1px solid var(--line); width: 100%; padding-top: 6px; font-size: 14px }
+  .axis { text-align: center }
+  strong { color: var(--blue) }
+</style>
+</head>
+<body>
+<main>
+  <h1>bcrypt Cost Factor</h1>
+  <p>以 cost 10 為基準，每增加 1，理論運算量就加倍。</p>
+  <section class="chart" role="group" aria-label="各 cost 的相對運算成本"></section>
+  <p class="axis">Cost Factor</p>
+  <section class="result" aria-live="polite">
+    <div class="row"><b id="selected"></b><strong id="ratio"></strong></div>
+    <p id="formula"></p>
+  </section>
+  <footer>選取長條可查看相對運算成本。實際耗時會受硬體、函式庫與系統負載影響。</footer>
+</main>
+<script>
+  const get = id => document.getElementById(id);
+  const chart = document.querySelector('.chart');
+  function select(cost) {
+    for (const button of chart.children) {
+      button.setAttribute('aria-pressed', Number(button.value) === cost);
+    }
+    get('selected').textContent = 'Cost ' + cost + ' 的相對運算成本';
+    get('ratio').textContent = 2 ** (cost - 10) + '×';
+    get('formula').textContent = '相對倍數 = 2 的 ' + (cost - 10) + ' 次方（' + cost + ' − 10）';
+  }
+  for (let cost = 10; cost <= 15; cost++) {
+    const work = 2 ** (cost - 10);
+    const button = document.createElement('button');
+    button.value = cost;
+    button.setAttribute('aria-label', 'Cost ' + cost + '，' + work + ' 倍');
+    button.innerHTML = '<b>' + work + '×</b><span style="height:' + work / 32 * 74 + '%"></span><small>' + cost + '</small>';
+    button.onclick = () => select(cost);
+    chart.append(button);
+  }
+  select(12);
+</script>
+</body>
+</html>
