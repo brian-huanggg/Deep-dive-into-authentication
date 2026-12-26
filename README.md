@@ -17,12 +17,14 @@ The cumulative application that the mini projects build will live in `app/` once
 
 ## Components
 
-| Password hashing component | Local file | GitHub Pages |
+| Component | Local file | GitHub Pages |
 | --- | --- | --- |
 | Salt Simulator | [index.html](components/salt-simulator/index.html) | [salt-simulator](https://brian-huanggg.github.io/Deep-dive-into-authentication/salt-simulator/) |
 | Salt Attack Cost Simulator | [index.html](components/salt-attack-cost/index.html) | [salt-attack-cost](https://brian-huanggg.github.io/Deep-dive-into-authentication/salt-attack-cost/) |
 | Argon2id Memory Simulator | [index.html](components/argon2id-memory/index.html) | [argon2id-memory](https://brian-huanggg.github.io/Deep-dive-into-authentication/argon2id-memory/) |
 | bcrypt Cost Factor Chart | [index.html](components/bcrypt-cost/index.html) | [bcrypt-cost](https://brian-huanggg.github.io/Deep-dive-into-authentication/bcrypt-cost/) |
+| OAuth 2.0 vs. OpenID Connect | [index.html](components/oidc-flow/index.html) | [oidc-flow](https://brian-huanggg.github.io/Deep-dive-into-authentication/oidc-flow/) |
+| ID Token Validation Lab | [index.html](components/oidc-validation/index.html) | [oidc-validation](https://brian-huanggg.github.io/Deep-dive-into-authentication/oidc-validation/) |
 
 Each component is a folder in `components/` with its own `index.html`, served at
 `https://brian-huanggg.github.io/Deep-dive-into-authentication/<folder>/`.

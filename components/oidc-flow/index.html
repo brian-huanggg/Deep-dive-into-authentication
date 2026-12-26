@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #ffffff; --card: #f6f7f9; --line: #d9dde3; --text: #1f2328; --muted: #5d6673;
+    --accent: #2160c4; --ok: #1a7f45; --bad: #b3261e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #191919; --card: #232323; --line: #3a3a3a; --text: #e8e8e8; --muted: #a0a7b0;
+      --accent: #7aa9f7; --ok: #5fcf8b; --bad: #ff8a80;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 16px; background: var(--bg); color: var(--text);
+    font: 15px/1.6 system-ui, -apple-system, "PingFang TC", "Noto Sans TC", sans-serif;
+  }
+  h1 { font-size: 18px; margin: 0; }
+  p { margin: 4px 0; }
+  .muted { color: var(--muted); font-size: 13px; }
+  code { font: 12.5px/1.5 ui-monospace, Menlo, monospace; overflow-wrap: anywhere; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
+  button {
+    font: inherit; padding: 6px 14px; border-radius: 6px; cursor: pointer;
+    border: 1px solid var(--line); background: var(--card); color: var(--text);
+  }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+  button:disabled { opacity: .45; cursor: default; }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .ok { color: var(--ok); font-weight: 600; }
+  .bad { color: var(--bad); font-weight: 600; }
+  main { max-width: 860px; margin: auto; }
+  h2 { margin: 0 0 8px; font-size: 16px; }
+  section { border-radius: 9px; padding: 14px; border: 1px solid var(--line); background: var(--card); min-width: 0; }
+  code { display: block; white-space: pre-wrap; padding: 9px; background: var(--bg); border-radius: 5px; }
+  strong { color: var(--accent); }
+  button:hover:enabled { border-color: var(--accent); }
+  [hidden] { display: none; }
+  .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .compare section:last-child { border-color: var(--accent); }
+  nav button { flex: 1; white-space: nowrap; padding: 6px; font-size: 14px; }
+  button[aria-pressed=true] { color: var(--accent); border-color: currentColor; font-weight: 600; }
+  #channel { margin: 14px 0 8px; }
+  #lesson { margin-top: 12px; }
+  @media(max-width: 560px) {
+    .compare { grid-template-columns: 1fr; }
+    section { padding: 10px; }
+  }
+</style>
+<title>OAuth 2.0 與 OIDC 流程比較</title>
+</head>
+<body>
+<main>
+<h1>讀取筆記，也要登入嗎？</h1>
+<p class="muted">兩個範例都用 Authorization Code + PKCE。逐步比較Alice 使用 notes-client 時收到的資料。所有值均為模擬簡寫。</p>
+<nav class="controls" aria-label="流程步驟"></nav>
+<div aria-live="polite">
+<h2 id="channel"></h2>
+<div class="compare">
+  <section><h2>OAuth 2.0 · 讀取筆記</h2><code id="oauth"></code><p id="left"></p></section>
+  <section><h2><strong>OIDC · 讀取筆記並登入</strong></h2><code id="oidc"></code><p id="right"></p></section>
+</div>
+<p id="lesson"></p>
+</div>
+<div class="controls">
+  <button id="prev">上一步</button>
+  <button id="next" class="primary">下一步</button>
+  <span class="muted" id="progress"></span>
+</div>
+</main>
+<script>
+const steps = [
+  ['發起請求', 'Client → 瀏覽器 → 授權伺服器',
+    'scope=notes:read\nstate=s-82\ncode_challenge=C1 (S256)',
+    'scope=<strong>openid</strong> profile email notes:read\nstate=s-82\ncode_challenge=C1 (S256)\n<strong>nonce=n-31</strong>',
+    '要求讀取筆記的權限。', '加入 openid，要求身分認證。本例也送出 nonce，留待核對。',
+    '使用者在兩邊都可能看到登入畫面。哪個參數決定 Client 要求取得標準化的認證結果？'],
+  ['返回網站', '授權伺服器 → 瀏覽器 → Client',
+    '/callback?code=A1&state=s-82', '/callback?code=A1&state=s-82',
+    '比對瀏覽器工作階段中的 state，再使用授權碼。', '同樣核對 state。這一步還沒有收到 ID Token。',
+    '兩邊的 callback 看起來相同。只有授權碼，還不能據此辨識使用者。'],
+  ['兌換授權碼', 'Client 後端 → Token Endpoint',
+    'code=A1\ncode_verifier=V1', 'code=A1\ncode_verifier=V1',
+    '伺服器用 V1 算出 challenge，與先前的 C1 比對。', '沿用 PKCE，nonce 留在 Client 等待比對。',
+    '這裡省略共同的 Client 認證等欄位。PKCE 驗證誰能兌換授權碼，使用者身分要等下一步。'],
+  ['取得結果', 'Token Endpoint → Client 後端',
+    'access_token=AT1\ntoken_type=Bearer', 'access_token=AT1\ntoken_type=Bearer\n<strong>id_token=ID1</strong>',
+    'Access Token 供 notes-api 驗證，格式由服務決定。', '多收到一份給 Client 的 ID Token。收到後仍須驗證。',
+    'openid 使兩個流程的回應產生關鍵差異。即使 Access Token 也採用 JWT 格式，兩種 Token 的接收者仍不同。'],
+  ['使用憑證', 'Client 後端處理結果',
+    'GET /notes\nAuthorization: Bearer AT1', 'GET /notes\nAuthorization: Bearer AT1\n<strong>ID1 → Client 驗證 → 本地登入</strong>',
+    'notes-api 驗證 AT1 和所需權限後，才回傳筆記。', '同樣用 AT1 讀取筆記。Client 另外驗證 ID1 的簽章、iss、aud、時間與 nonce=n-31 等條件。',
+    '驗證成功後，Client 才能用 (iss, sub) 查找本地帳號，依帳號政策建立 Session。ID Token 不交給 notes-api。']
+];
+const get = id => document.getElementById(id);
+let index = 0;
+const tabs = steps.map(([label], i) => {
+  const button = document.createElement('button');
+  button.textContent = label;
+  button.onclick = () => show(i);
+  document.querySelector('nav').append(button);
+  return button;
+});
+function show(i) {
+  index = i;
+  tabs.forEach((tab, n) => tab.setAttribute('aria-pressed', n === i));
+  ['channel','oauth','oidc','left','right','lesson'].forEach((id, n) => {
+    get(id).innerHTML = steps[i][n+1];
+  });
+  get('progress').textContent = (i+1) + ' / ' + steps.length;
+  get('prev').disabled = i === 0;
+  get('next').textContent = i === steps.length - 1 ? '重新開始' : '下一步';
+}
+get('prev').onclick = () => show(index - 1);
+get('next').onclick = () => show((index + 1) % steps.length);
+show(0);
+</script>
+</body>
+</html>

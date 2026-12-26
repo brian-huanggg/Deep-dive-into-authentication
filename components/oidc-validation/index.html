@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #ffffff; --card: #f6f7f9; --line: #d9dde3; --text: #1f2328; --muted: #5d6673;
+    --accent: #2160c4; --ok: #1a7f45; --bad: #b3261e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #191919; --card: #232323; --line: #3a3a3a; --text: #e8e8e8; --muted: #a0a7b0;
+      --accent: #7aa9f7; --ok: #5fcf8b; --bad: #ff8a80;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 16px; background: var(--bg); color: var(--text);
+    font: 15px/1.6 system-ui, -apple-system, "PingFang TC", "Noto Sans TC", sans-serif;
+  }
+  h1 { font-size: 18px; margin: 0; }
+  p { margin: 4px 0; }
+  .muted { color: var(--muted); font-size: 13px; }
+  code { font: 12.5px/1.5 ui-monospace, Menlo, monospace; overflow-wrap: anywhere; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
+  button {
+    font: inherit; padding: 6px 14px; border-radius: 6px; cursor: pointer;
+    border: 1px solid var(--line); background: var(--card); color: var(--text);
+  }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+  button:disabled { opacity: .45; cursor: default; }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .ok { color: var(--ok); font-weight: 600; }
+  .bad { color: var(--bad); font-weight: 600; }
+  main { max-width: 860px; margin: auto; }
+  h2 { margin: 0 0 8px; font-size: 16px; }
+  section { border-radius: 9px; padding: 14px; border: 1px solid var(--line); background: var(--card); min-width: 0; }
+  code { display: block; white-space: pre-wrap; padding: 9px; background: var(--bg); border-radius: 5px; }
+  strong { color: var(--accent); }
+  button:hover:enabled { border-color: var(--accent); }
+  [hidden] { display: none; }
+  select { width: 100%; font: inherit; border: 1px solid var(--line); border-radius: 6px; color: var(--text); background: var(--bg); padding: 7px; margin: 10px 0; }
+  table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 14px; overflow-wrap: anywhere; }
+  td, th { padding: 6px 3px; text-align: left; border-bottom: 1px solid var(--line); }
+  th { font-weight: 600; }
+  th:first-child { width: 20%; }
+  th:last-child { width: 16%; }
+  #feedback { margin: 10px 0; }
+  @media(max-width: 450px) { body {padding: 10px;} section {padding: 8px;} table {font-size: 13px;} }
+</style>
+<title>ID Token 驗證實驗室</title>
+</head>
+<body>
+<main>
+<h1>notes-client 可以讓 Alice 登入嗎？</h1>
+<p class="muted">模擬驗證 ID Token 的部分條件，未執行真實密碼運算。假設其餘必要條件皆符合，時間為同一天的 UTC。</p>
+<select id="scenario" aria-label="選擇驗證情境"></select>
+<section>
+<h2>受信任的 Provider · https://id.example.com</h2>
+<code id="keys"></code>
+<table>
+<thead><tr><th>檢查</th><th>預期條件</th><th>收到的資料</th><th>結果</th></tr></thead>
+<tbody id="rows"></tbody>
+</table>
+</section>
+<div class="controls">
+  <button id="accept" class="primary">預測接受</button>
+  <button id="reject">預測拒絕</button>
+  <button id="refresh" hidden>更新 JWKS 並重驗</button>
+  <button id="reset">重試</button>
+</div>
+<div id="feedback" aria-live="polite"></div>
+<p class="muted">kid 只用來選取候選公鑰。Client 從已設定的 Issuer 取得 Discovery 文件，確認 issuer 後才使用其 jwks_uri。</p>
+</main>
+<script>
+const get = id => document.getElementById(id);
+const scenarios = [
+  ['一般登入', {}, '驗證條件都符合。接著用 (iss, sub) 查找 Alice 的本地帳號，確認帳號狀態。'],
+  ['同一個 Provider 的另一個應用程式', {aud:'calendar-client'}, '簽章有效，但 aud 沒有包含 notes-client。這份認證結果發給了行事曆。'],
+  ['上一次登入的回應', {nonce:'n-30'}, '本次要求 n-31，收到 n-30。即使簽章有效且未過期，這份結果也不屬於本次請求。'],
+  ['延遲送達', {exp:'11:58'}, '現在已超過 exp。本例沒有設定時間寬限。'],
+  ['不同的 Issuer', {iss:'https://other.example'}, 'Issuer 不符。即使兩個 Issuer 共用簽章金鑰，也必須拒絕。'],
+  ['內容遭修改', {intact:false}, '選到對應公鑰仍要驗證簽章。內容變更後，原簽章無法通過驗證。'],
+  ['Provider 輪替金鑰', {kid:'key-B'}, '更新後找到 key-B 並驗證成功。新舊公鑰可並存，讓先前核發且仍有效的 Token 繼續接受驗證。'],
+  ['更新後仍找不到金鑰', {kid:'key-X'}, '受信任的 JWKS 沒有 key-X，無法驗證簽章。拒絕登入，避免無限重試。']
+];
+const base = {iss:'https://id.example.com',aud:'notes-client',nonce:'n-31',exp:'12:30',kid:'key-A',intact:true};
+const selector = get('scenario');
+scenarios.forEach(([name],i) => selector.add(new Option((i+1)+' · '+name, i)));
+function render(prediction, refreshed = false) {
+  const [,changes,lesson] = scenarios[selector.selectedIndex];
+  const token = {...base, ...changes};
+  const keys = refreshed ? ['key-A','key-B'] : ['key-A'];
+  const found = keys.includes(token.kid);
+  get('keys').textContent = 'JWKS 快取 [' + keys.join(', ') + ']  ·  alg = RS256  ·  sub = u-42';
+  const checks = [
+    ['kid','快取中有公鑰',token.kid,found],
+    ['簽章','可驗證',!found?'缺少公鑰':token.intact?'驗證成功':'驗證失敗',found?token.intact:null],
+    ['iss',base.iss,token.iss,token.iss === base.iss],
+    ['aud',base.aud,token.aud,token.aud === base.aud],
+    ['exp','晚於 12:00',token.exp,token.exp > '12:00'],
+    ['nonce',base.nonce,token.nonce,token.nonce === base.nonce]
+  ];
+  const answered = prediction !== undefined;
+  get('rows').innerHTML = checks.map(([name,expected,value,ok]) =>
+    '<tr><th scope="row">'+name+'</th><td>'+expected+'</td><td>'+value+'</td><td>'+
+    (!answered?'—':ok === null?'未驗':ok?'<span class="ok">通過</span>':'<span class="bad">失敗</span>')+'</td></tr>'
+  ).join('');
+  const accepted = checks.every(row => row[3]);
+  const retry = !found && !refreshed;
+  get('refresh').hidden = !(answered && retry);
+  get('accept').disabled = get('reject').disabled = answered;
+  const status = accepted?'接受':'拒絕';
+  const prefix = refreshed?'更新後':prediction === accepted?'預測正確，':'再看一次，';
+  get('feedback').innerHTML = answered ?
+    '<b class="'+(accepted?'ok':'bad')+'">'+prefix+'應'+status+'。</b> '+
+    (retry?'目前快取中沒有相符的公鑰，不能放行。從受信任的 jwks_uri 更新一次，觀察結果。':lesson)
+    : '請依目前快取和驗證條件預測能否接受。';
+}
+get('accept').onclick = () => render(true);
+get('reject').onclick = () => render(false);
+get('refresh').onclick = () => render(false, true);
+selector.onchange = get('reset').onclick = () => render();
+render();
+</script>
+</body>
+</html>
