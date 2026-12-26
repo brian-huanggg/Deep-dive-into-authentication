@@ -1,0 +1,12 @@
+services:
+  dev:
+    image: mcr.microsoft.com/devcontainers/python:3.14
+    # Share Keycloak's network so http://localhost:8080 works here and on the host.
+    network_mode: service:keycloak
+    depends_on: [keycloak]
+    command: ["sleep", "infinity"]
+    environment:
+      # Keep the container's virtualenv apart from the host's python/.venv.
+      UV_PROJECT_ENVIRONMENT: /home/vscode/.venv
+    volumes:
+      - ..:/workspace:cached

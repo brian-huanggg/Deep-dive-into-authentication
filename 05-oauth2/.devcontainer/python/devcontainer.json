@@ -1,0 +1,9 @@
+{
+  "name": "OAuth 2.0 demo (Python)",
+  "dockerComposeFile": ["../../keycloak/compose.yaml", "compose.yaml"],
+  "service": "dev",
+  "workspaceFolder": "/workspace/python",
+  "remoteUser": "vscode",
+  "postCreateCommand": "pip install --user uv==0.14.0 && python -m uv sync --locked",
+  "forwardPorts": [8000, 8001]
+}
