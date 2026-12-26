@@ -59,7 +59,7 @@ uv run pyright
 
 ## Devcontainer
 
-Open the `oauth2` folder in an editor that supports devcontainers and choose
+Open the `05-oauth2` folder in an editor that supports devcontainers and choose
 "OAuth 2.0 demo (Python)". It starts Keycloak too; the commands above work inside it, except
 the `docker compose` one.
 

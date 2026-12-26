@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PKCE 流程模擬</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #ffffff; --card: #f6f7f9; --line: #d9dde3; --text: #1f2328; --muted: #5d6673;
+    --accent: #2160c4; --ok: #1a7f45; --bad: #b3261e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #191919; --card: #232323; --line: #3a3a3a; --text: #e8e8e8; --muted: #a0a7b0;
+      --accent: #7aa9f7; --ok: #5fcf8b; --bad: #ff8a80;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 16px; background: var(--bg); color: var(--text);
+    font: 15px/1.6 system-ui, -apple-system, "PingFang TC", "Noto Sans TC", sans-serif;
+  }
+  h1 { font-size: 18px; margin: 0; }
+  p { margin: 4px 0; }
+  .muted { color: var(--muted); font-size: 13px; }
+  ol { list-style: none; margin: 12px 0; padding: 0; display: grid; gap: 8px; }
+  li { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+  li h2 { font-size: 14px; margin: 0 0 4px; }
+  code { font: 12.5px/1.5 ui-monospace, Menlo, monospace; overflow-wrap: anywhere; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
+  button {
+    font: inherit; padding: 6px 14px; border-radius: 6px; cursor: pointer;
+    border: 1px solid var(--line); background: var(--card); color: var(--text);
+  }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+  button:disabled { opacity: .45; cursor: default; }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .ok { color: var(--ok); font-weight: 600; }
+  .bad { color: var(--bad); font-weight: 600; }
+</style>
+</head>
+<body>
+<h1>Authorization Code + PKCE</h1>
+<p class="muted">模擬演示：所有值都在瀏覽器裡產生，不會登入，也不會送出任何請求。</p>
+
+<label><input type="checkbox" id="attacker"> 攻擊者攔截了 code，想自己拿去換 token</label>
+
+<ol id="steps" aria-live="polite"></ol>
+
+<div class="controls">
+  <button type="button" class="primary" id="next">下一步</button>
+  <button type="button" id="reset">重新開始</button>
+  <span class="muted" id="progress"></span>
+</div>
+
+<script>
+const base64url = (bytes) =>
+  btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const random = (size) => base64url(crypto.getRandomValues(new Uint8Array(size)));
+const challengeOf = async (verifier) =>
+  base64url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))));
+
+const list = document.getElementById("steps");
+const next = document.getElementById("next");
+const attacker = document.getElementById("attacker");
+const progress = document.getElementById("progress");
+let flow = {};
+let index = 0;
+let run = 0;
+
+const steps = [
+  async () => {
+    flow.verifier = random(32);
+    flow.state = random(16);
+    return ["Client 產生秘密", [
+      ["code_verifier", flow.verifier],
+      ["state", flow.state],
+    ], "兩者都留在 Client，綁定這個瀏覽器的 session。"];
+  },
+  async () => {
+    flow.challenge = await challengeOf(flow.verifier);
+    return ["Client 計算 challenge", [
+      ["code_challenge = BASE64URL(SHA256(verifier))", flow.challenge],
+    ], "SHA-256 是單向雜湊，無法從 challenge 反推 verifier。"];
+  },
+  async () => ["Browser → Authorization Server", [
+    ["code_challenge", flow.challenge],
+    ["code_challenge_method", "S256"],
+    ["state", flow.state],
+  ], "授權請求經過瀏覽器，裡面沒有 code_verifier。"],
+  async () => {
+    flow.code = random(16);
+    return ["Authorization Server → Client callback", [
+      ["code", flow.code],
+      ["state", flow.state],
+    ], "使用者登入並同意後，伺服器把 challenge 綁定到這個 code。Client 先核對 state。"];
+  },
+  async () => {
+    flow.sent = attacker.checked ? random(32) : flow.verifier;
+    return [attacker.checked ? "攻擊者 → Token endpoint" : "Client → Token endpoint", [
+      ["code", flow.code],
+      ["code_verifier", flow.sent],
+    ], attacker.checked
+      ? "攻擊者看得到 code 和 challenge，但沒有 verifier，只能猜一個。"
+      : "只有發起流程的 Client 拿得出這個 verifier。"];
+  },
+  async () => {
+    const actual = await challengeOf(flow.sent);
+    const matched = actual === flow.challenge;
+    return ["Authorization Server 驗證", [
+      ["SHA256(收到的 verifier)", actual],
+      ["先前綁定的 challenge", flow.challenge],
+    ], matched ? "相符：核發 access token。" : "不相符：回傳 invalid_grant。",
+    matched ? "ok" : "bad"];
+  },
+];
+
+function render([title, values, note, tone]) {
+  const item = document.createElement("li");
+  const heading = document.createElement("h2");
+  heading.textContent = `${index}. ${title}`;
+  item.append(heading);
+  for (const [name, value] of values) {
+    const row = document.createElement("p");
+    const code = document.createElement("code");
+    code.textContent = value;
+    row.append(`${name}：`, code);
+    item.append(row);
+  }
+  const explanation = document.createElement("p");
+  explanation.className = tone ?? "muted";
+  explanation.textContent = note;
+  item.append(explanation);
+  list.append(item);
+}
+
+function update() {
+  next.disabled = index === steps.length;
+  progress.textContent = `${index} / ${steps.length}`;
+}
+
+function reset() {
+  run += 1;
+  flow = {};
+  index = 0;
+  list.replaceChildren();
+  update();
+}
+
+next.addEventListener("click", async () => {
+  const current = run;
+  next.disabled = true;
+  const step = await steps[index]();
+  if (current !== run) return;
+  index += 1;
+  render(step);
+  update();
+});
+document.getElementById("reset").addEventListener("click", reset);
+attacker.addEventListener("change", reset);
+reset();
+</script>
+</body>
+</html>
